@@ -13,6 +13,7 @@ Inputs for comparing an MCP server on Kong AI Gateway (one tool per OpenAPI oper
 | `tools/gen-wiremock.py` | Generates WireMock mappings from a subset |
 | `tools/gen-deck-classic.py` | Generates the decK file for the classic MCP setup |
 | `tools/check-specs.py`, `tools/smoke.py`, `tools/validate.sh` | Checks |
+| `context-mesh/konnect.py`, `context-mesh/render-k8s.py` | Create and delete the Context Mesh MCP server, render its Kubernetes resources |
 | `k6/` | Load scripts |
 
 `specs/`, `deck/` and `wiremock/mappings/` are generated and not committed. Stripe's schemas reference each other heavily, so even the 10-operation subset is about 1 MB.
@@ -70,6 +71,36 @@ Size of the generated tool definitions, which is what a model reads on every tur
 
 At 612 tools the catalog is far too large to hand to a model in one context.
 
+## Context Mesh arm
+
+Context Mesh generates a Python FastMCP server from the spec. The generated server uses fastmcp's `CodeMode` transform with the Monty sandbox, calls the API with `requests`, and exposes the meta-tools `list_tools`, `search`, `get_schema` and `execute`. The sandbox limits are hard-coded in the generator at 10 seconds and 50 MB. A snippet that handles a very large list could hit the memory limit, so watch for it at the largest `--list-size`.
+
+```bash
+export KONNECT_TOKEN=...            # set in your own shell
+export KONNECT_SERVER_URL=<Konnect API host, default us.api.konghq.com>
+
+python3 -I mcp-bench/context-mesh/konnect.py create --name mcp-bench-50 \
+  --spec mcp-bench/specs/stripe-50.json --base-url http://<backend>:8080 --control-plane-id <control plane id>
+
+python3 -I mcp-bench/context-mesh/render-k8s.py --name mcpserver-mcp-bench-50 --mcp-id <MCP_ID printed above> \
+  --control-plane-id <control plane id> --replicas 1 --cpu 2 --memory 2Gi | kubectl apply -f -
+
+python3 -I mcp-bench/context-mesh/konnect.py delete --name mcp-bench-50
+```
+
+`konnect.py` calls the same Konnect APIs as the Context Mesh setup in `kong-operator-konnect-crds`: a Catalog API with the spec, a context source with the base URL, an MCP server, and the source and control plane mappings. Add `--dry-run` to print the requests without sending them. The 612-operation spec is a 4.5 MB request body, and I don't know the API's size limit.
+
+The cluster needs Kong Operator with the `mcp-server` feature gate on, a Konnect control plane and a data plane, as in `kong-operator-konnect-crds/setup.sh`. Create one MCP server per subset, run the load test, delete it and move to the next.
+
+Two things need a decision before measuring:
+- **Backend base URL.** Pointing the source straight at WireMock removes the second Kong hop. Pointing it at a Kong API Gateway route in front of WireMock matches the blog's topology. Run both, because the difference is the cost of that hop.
+- **Code Mode server resources.** `render-k8s.py` sets explicit CPU and memory, 2 CPUs and 2Gi by default. The operator's own default is 500m and 512Mi, which makes the server the bottleneck. State the budget in the results next to the classic arm's 12-CPU cap.
+
+`k6/context-mesh.js` has been run only against a stand-in server that runs the snippet in CPython, so it checks the script's flow and not the real Monty sandbox. Things it assumes and may need adjusting on a real server:
+- the operation names that `search` returns end in `_get_customers` and `_get_invoices`,
+- the `get_schema` argument is found from its input schema, or set `GET_SCHEMA_ARG`,
+- a list response is read as `r["data"]`, falling back to `r["results"]`.
+
 ## Load scripts
 
 All scripts default to 400 VUs for 180 s, like the LLM benchmark, and take `K6_VUS` and `K6_DURATION`.
@@ -78,6 +109,7 @@ All scripts default to 400 VUs for 180 s, like the LLM benchmark, and take `K6_V
 | --- | --- | --- |
 | `k6/mock-direct.js` | `MOCK_URL` | The task chain straight against WireMock, the baseline ceiling |
 | `k6/classic-mcp.js` | `MCP_URL` | The same task through the classic MCP route |
+| `k6/context-mesh.js` | `MCP_URL` | The same task through Context Mesh: `search`, `get_schema`, then one `execute`. `SKIP_DISCOVERY=1` runs only `execute` |
 
 The task latency is the `task_duration` trend, from the first tool call to the last, after a session has been set up. Session setup and `tools/list` happen once per VU and the `tools/list` size is printed at the start. Per-call latency is in `http_req_duration` tagged by `op`.
 
