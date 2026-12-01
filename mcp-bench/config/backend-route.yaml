@@ -1,0 +1,18 @@
+_format_version: "3.0"
+_info:
+  select_tags:
+  - mcp-bench-backend
+services:
+- name: mcp-bench-api
+  protocol: http
+  host: wiremock.wiremock.svc.cluster.local
+  port: 8080
+  tags:
+  - mcp-bench-backend
+  routes:
+  - name: mcp-bench-api
+    paths:
+    - /api
+    strip_path: true
+    tags:
+    - mcp-bench-backend

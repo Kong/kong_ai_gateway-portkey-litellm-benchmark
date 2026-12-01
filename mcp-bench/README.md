@@ -14,7 +14,10 @@ Inputs for comparing an MCP server on Kong AI Gateway (one tool per OpenAPI oper
 | `tools/gen-deck-classic.py` | Generates the decK file for the classic MCP setup |
 | `tools/check-specs.py`, `tools/smoke.py`, `tools/validate.sh` | Checks |
 | `context-mesh/konnect.py`, `context-mesh/render-k8s.py` | Create and delete the Context Mesh MCP server, render its Kubernetes resources |
+| `wiremock/Dockerfile`, `k8s/`, `config/` | WireMock image with the mappings baked in, WireMock and data plane manifests, a Kong route to the mock |
 | `k6/` | Load scripts |
+
+Deployment on EKS is in [10. MCP Benchmark](../10.%20MCP%20Benchmark/mcp-benchmark.md).
 
 `specs/`, `deck/` and `wiremock/mappings/` are generated and not committed. Stripe's schemas reference each other heavily, so even the 10-operation subset is about 1 MB.
 

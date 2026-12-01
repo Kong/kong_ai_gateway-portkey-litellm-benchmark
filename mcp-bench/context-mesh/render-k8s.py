@@ -51,7 +51,7 @@ spec:
     replicas: {replicas}
     podTemplateSpec:
       spec:
-        containers:
+{node_selector}        containers:
         - name: mcp-server
           resources:
             requests:
@@ -81,10 +81,15 @@ def main():
     ap.add_argument("--replicas", type=int, default=1)
     ap.add_argument("--cpu", default="2")
     ap.add_argument("--memory", default="2Gi")
+    ap.add_argument("--node-group", help="EKS node group to pin the pods to")
     args = ap.parse_args()
+    selector = ""
+    if args.node_group:
+        selector = f"        nodeSelector:\n          alpha.eksctl.io/nodegroup-name: {args.node_group}\n"
     print(TEMPLATE.format(
         name=args.name, mcp_id=args.mcp_id, cp_id=args.control_plane_id, namespace=args.namespace,
         auth_ref=args.auth_ref, replicas=args.replicas, cpu=args.cpu, memory=args.memory,
+        node_selector=selector,
     ), end="")
 
 
