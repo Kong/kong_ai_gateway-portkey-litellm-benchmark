@@ -1,3 +1,4 @@
 specs/
 wiremock/mappings/
 .work.*
+deck/

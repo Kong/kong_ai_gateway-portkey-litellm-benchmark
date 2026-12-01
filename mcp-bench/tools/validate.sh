@@ -43,7 +43,8 @@ for spec in "$root"/specs/stripe-[0-9]*.json; do
   gen "$spec" "$work/mappings-$name"
   docker rm -f "$container" >/dev/null 2>&1 || true
   docker run -d --name "$container" -p "$port:8080" \
-    -v "$work/mappings-$name:/home/wiremock/mappings:ro" "$image" >/dev/null
+    -v "$work/mappings-$name:/home/wiremock/mappings:ro" "$image" \
+    --no-request-journal --disable-request-logging >/dev/null
   for _ in $(seq 1 60); do
     curl -fs "http://localhost:$port/__admin/health" >/dev/null 2>&1 && break
     sleep 1
