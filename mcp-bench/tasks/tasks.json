@@ -1,0 +1,15 @@
+{
+  "tasks": [
+    {
+      "id": "customer-invoices",
+      "description": "Find the customer named Alice Johnson in the customer list, then list her invoices.",
+      "operations": ["GetCustomers", "GetInvoices"],
+      "target": {
+        "name": "Alice Johnson",
+        "email": "alice.johnson@example.com",
+        "customer_id": "cus_AliceJohnson01",
+        "invoice_ids": ["in_AliceInvoice001", "in_AliceInvoice002"]
+      }
+    }
+  ]
+}

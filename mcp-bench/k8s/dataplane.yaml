@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kong
+---
+kind: KonnectAPIAuthConfiguration
+apiVersion: konnect.konghq.com/v1alpha1
+metadata:
+  name: konnect-api-auth
+  namespace: kong
+spec:
+  type: secretRef
+  secretRef:
+    name: konnect-api-auth-secret
+  serverURL: us.api.konghq.com
+---
+kind: KonnectGatewayControlPlane
+apiVersion: konnect.konghq.com/v1alpha2
+metadata:
+  name: mcp-bench
+  namespace: kong
+spec:
+  createControlPlaneRequest:
+    name: mcp-bench
+  konnect:
+    authRef:
+      name: konnect-api-auth
+---
+kind: KonnectExtension
+apiVersion: konnect.konghq.com/v1alpha2
+metadata:
+  name: mcp-bench-config
+  namespace: kong
+spec:
+  clientAuth:
+    certificateSecret:
+      provisioning: Automatic
+  konnect:
+    controlPlane:
+      ref:
+        type: konnectNamespacedRef
+        konnectNamespacedRef:
+          name: mcp-bench
+---
+apiVersion: gateway-operator.konghq.com/v1beta1
+kind: DataPlane
+metadata:
+  name: mcp-bench
+  namespace: kong
+spec:
+  extensions:
+  - kind: KonnectExtension
+    name: mcp-bench-config
+    group: konnect.konghq.com
+  deployment:
+    replicas: 3
+    podTemplateSpec:
+      spec:
+        containers:
+        - name: proxy
+          image: kong/kong-gateway:3.13
+          resources:
+            requests:
+              cpu: 1
+              memory: 2Gi
+            limits:
+              cpu: 4
+              memory: 3Gi
+          env:
+          - name: KONG_PROXY_ACCESS_LOG
+            value: "off"
+          - name: KONG_NGINX_WORKER_PROCESSES
+            value: "4"
+          - name: KONG_UPSTREAM_KEEPALIVE_MAX_REQUESTS
+            value: "100000"
+          - name: KONG_NGINX_HTTP_KEEPALIVE_REQUESTS
+            value: "100000"
+          - name: KONG_DNS_STALE_TTL
+            value: "3600"
+        nodeSelector:
+          alpha.eksctl.io/nodegroup-name: node-ai-gateway
+  network:
+    services:
+      ingress:
+        name: mcp-bench-proxy
+        type: LoadBalancer
+        annotations:
+          service.beta.kubernetes.io/aws-load-balancer-type: nlb
+          service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+          service.beta.kubernetes.io/aws-load-balancer-target-group-attributes: preserve_client_ip.enabled=false

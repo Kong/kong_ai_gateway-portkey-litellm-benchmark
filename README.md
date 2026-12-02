@@ -35,3 +35,4 @@ To have your own deployment and run the same tests read the instructs described 
 7. [Konnect](./7.%20Konnect/kong_gateway_enterprise.md)
 8. [LiteLLM](./8.%20LiteLLM/litellm.md)
 9. [Portkey](./9.%20Portkey/portkey.md)
+10. [MCP Benchmark](./10.%20MCP%20Benchmark/mcp-benchmark.md)
